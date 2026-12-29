@@ -4,25 +4,28 @@ PacketGuard is an SDN DDoS detection and mitigation prototype built with Ryu, Op
 
 ## Measured lab result
 
-One completed 20-second Mininet run used the `intent` controller mode with four private UDP senders and a 1 Mbps aggregate configured rate. The receiver measured the following:
+16 hosts and 4 switches, about 10 Mbps UDP flood, 20 s runs, 5 runs per setup (mean values).
 
-| Mode | Duration | Benign TCP goodput | UDP received goodput | Hosts / switches | Repetitions |
-|---|---:|---:|---:|---:|---:|
-| Intent, attack present | 20 s | 64.22 Mbps | 0.83 Mbps aggregate | 16 / 4 | 1 |
+| Setup | Benign TCP (Mbps) | % of baseline | Attack delivered (Mbps) |
+|---|---:|---:|---:|
+| No attack | 19.03 | 100% | 0 |
+| Attack, no mitigation | 9.45 | 50% | 9.97 |
+| Per-flow rules | 16.22 | 85% | 1.72 |
+| Intent rules | 16.17 | 85% | 2.11 |
 
-UDP goodput is the sum of the four server-observed sender rates. This is a single run, not a statistical comparison. It demonstrates the lab can run the intent controller while benign TCP and bounded UDP traffic are present; it does not establish mitigation effectiveness, scaling behavior, or performance across repeated runs. Raw values and run configuration are in `results/live-complete/iperf_summary.json` and `results/live-complete/run_metadata.json` when those local evidence files are available.
+![Benign TCP retention](results/final/plots/benign_retention.png)
 
-The software-only simulator output under `results/` is generated from synthetic flows. It is kept separate from Mininet measurements and must not be read as network performance evidence.
+Raw data: [results/final](results/final). The Block tier was not triggered in these runs. The no-mitigation setup also keeps the controller in the data path, so the gap reflects forwarding mode as well as mitigation.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    A[Mininet hosts\nbenign TCP + bounded UDP] --> S[OVS switches\nOpenFlow 1.3]
+    A[Mininet hosts<br/>benign TCP + bounded UDP] --> S[OVS switches<br/>OpenFlow 1.3]
     S <-->|Packet-In / flow stats| C[Ryu controller]
     C --> F[Feature extraction]
     F --> M[Random Forest model]
-    M --> P[Policy\nallow / throttle / block]
+    M --> P[Policy<br/>allow / throttle / block]
     P -->|flow rules and meters| S
     C --> T[REST telemetry API]
     T --> D[Interactive dashboard]
@@ -110,8 +113,8 @@ Both experiments are bounded to Mininet and do not spoof addresses. Review each 
 
 ## Scope and limitations
 
-- The live measurement above is one 20-second run in one isolated Mininet/OVS environment.
-- The model and simulator results do not establish performance on production networks or generalization beyond the evaluated dataset.
+- The table reports means from five 20-second runs per setup in one isolated Mininet/OVS environment.
+- These testbed results do not establish performance on production networks or generalization beyond the evaluated dataset.
 - The compact dataset omits protocol and destination port; use full CICFlowMeter exports if those features are needed.
 - The controller's attack scope is a reserved private prefix. Validate and change that scope before adapting the code to another lab.
 - Mininet results are testbed measurements, not measurements of a physical network.
